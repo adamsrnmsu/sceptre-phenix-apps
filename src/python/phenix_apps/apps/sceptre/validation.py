@@ -32,7 +32,12 @@ from pydantic import (
 from phenix_apps.apps.sceptre import simulators
 from phenix_apps.apps.sceptre.configs.infrastructures import INFRASTRUCTURES
 from phenix_apps.apps.sceptre.hosts import describe_interfaces, is_backup, non_mgmt
-from phenix_apps.apps.sceptre.metadata import DEVICE_KEYS, Infrastructure, Simulator
+from phenix_apps.apps.sceptre.metadata import (
+    DEVICE_KEYS,
+    Infrastructure,
+    Simulator,
+    parse_serial_settings,
+)
 from phenix_apps.common import error
 from phenix_apps.common.logger import logger
 
@@ -54,6 +59,7 @@ PROTOCOL_FIELDS: Final[dict[str, str]] = {
     "dnp3": "dnp3",
     "dnp3-serial": "dnp3_serial",
     "modbus": "modbus",
+    "modbus-serial": "modbus_serial",
     "iec60870-5-104": "iec104",
 }
 
@@ -198,6 +204,8 @@ class FdServerMeta(Meta):
     dnp3: list[Device] | None = None
     dnp3_serial: list[Device] | None = Field(None, alias="dnp3-serial")
     modbus: list[Device] | None = None
+    modbus_serial: list[Device] | None = Field(None, alias="modbus-serial")
+    serial: dict[str, Any] | None = None
     iec104: list[Device] | None = Field(None, alias="iec60870-5-104")
 
     def check(self, host: "Host", ctx: Context) -> None:
@@ -226,6 +234,15 @@ class FdServerMeta(Meta):
                 "metadata.sunspec is no longer supported; SunSpec was removed",
                 "expected one of: " + ", ".join(PROTOCOL_FIELDS),
             )
+
+        try:
+            parse_serial_settings(
+                self.model_dump(by_alias=True, exclude_none=True),
+                {k for k, f in PROTOCOL_FIELDS.items() if getattr(self, f)},
+                host.hostname,
+            )
+        except ValueError as ex:
+            host.flag(ctx, str(ex))
 
         server = self.server_hostname
         if server and server not in ctx["hostnames"]:

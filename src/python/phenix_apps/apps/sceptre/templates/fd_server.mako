@@ -1,3 +1,4 @@
+<%! from phenix_apps.apps.sceptre import modbus as modbus_xml %>\
 <?xml version="1.0" encoding="utf-8"?>
 <SCEPTRE>
     <field-device>
@@ -49,15 +50,8 @@ def intercambio(dictionary, string):
                 <endpoint>${protocol.serial_dev}</endpoint>
                 <address>${fd_config.ipaddr.split('.')[-1]}</address>
                 <event-logging>${fd_config.name}-dnp3-outstation.log</event-logging>
-    % elif protocol.protocol == 'modbus':
-            <modbus-server>
-                <endpoint>tcp://${fd_config.ipaddr}:502</endpoint>
-                <event-logging>${fd_config.name}-modbus-tcp-server.log</event-logging>
-    % elif protocol.protocol == 'modbus-serial':
-            <modbus-server>
-                <endpoint>${protocol.serial_dev}</endpoint>
-                <event-logging>${fd_config.name}-modbus-tcp-server.log</event-logging>
-                <ip>${fd_config.ipaddr}</ip>
+    % elif protocol.protocol == 'modbus' or protocol.protocol == 'modbus-serial':
+${modbus_xml.server_open(protocol, fd_config.ipaddr, fd_config.name, ' ' * 12)}
     % elif protocol.protocol == 'bacnet':
             <bacnet-server>
 	        <endpoint>udp://${fd_config.ipaddr}:47808</endpoint>

@@ -1,3 +1,4 @@
+<%! from phenix_apps.apps.sceptre import modbus as modbus_xml %>\
 <?xml version="1.0" encoding="utf-8"?>
 <SCEPTRE>
 
@@ -70,12 +71,8 @@ def intercambio(dictionary, string):
 			<dnp3-connection>
 			    <endpoint>${fep_protocol.serial_dev}</endpoint>
 			    <address>${config.ipaddr.split('.')[-1]}</address>
-		    % elif protocol.protocol == 'modbus':
-			<modbus-connection>
-			    <endpoint>tcp://${config.ipaddr}:502</endpoint>
-		    % elif protocol.protocol == 'modbus-serial':
-			<modbus-connection>
-			    <endpoint>${fep_protocol.serial_dev}</endpoint>
+		    % elif protocol.protocol == 'modbus' or protocol.protocol == 'modbus-serial':
+${modbus_xml.connection_open(protocol, config.ipaddr, getattr(fep_protocol, 'serial_dev', None), '\t\t\t', child_indent='\t\t\t    ')}
 		    % elif protocol.protocol == 'iec60870-5-104':
 			<iec60870-5-104-connection>
 			    <endpoint>tcp://${config.ipaddr}:2404</endpoint>

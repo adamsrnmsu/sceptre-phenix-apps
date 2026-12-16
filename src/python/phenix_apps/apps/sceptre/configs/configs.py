@@ -39,20 +39,25 @@ def get_fdconfig_class(infrastructure: str) -> type:
             server_endpoint: str,
             device_subtype: str,
             counter: int,
+            serial_settings: dict[str, Any] | None = None,
         ) -> None:
             super().__init__()
             self.provider = provider
             self.name = name
             self.ipaddr = interfaces.get("tcp", "")
             self.serial_dev = interfaces.get("serial", "[]")
-            self.protocols = self.__generate_protocols(devices_by_protocol)
+            self.protocols = self.__generate_protocols(
+                devices_by_protocol, serial_settings or {}
+            )
             self.server_endpoint = server_endpoint
             self.publish_endpoint = publish_endpoint
             self.device_subtype = device_subtype
             self.counter = counter
 
         def __generate_protocols(
-            self, devices_by_protocol: dict[str, list[dict[str, Any]]]
+            self,
+            devices_by_protocol: dict[str, list[dict[str, Any]]],
+            serial_settings: dict[str, Any],
         ) -> list[Protocol]:
             protocols_list = []
             # One numbering state for the whole config: registers of every
@@ -67,6 +72,7 @@ def get_fdconfig_class(infrastructure: str) -> type:
                             type(self),
                             self.serial_dev.pop(0),
                             addresses,
+                            serial_settings.get(protocol),
                         )
                     )
                 else:
@@ -127,8 +133,11 @@ class SerialProtocol(Protocol):
         infrastructure_class: type,
         serial_dev: str,
         addresses: dict[str, int],
+        settings: Any = None,
     ) -> None:
         self.serial_dev = serial_dev
+        # The line settings (metadata.SerialSettings), or None for the defaults.
+        self.settings = settings
         super().__init__(protocol, devices, infrastructure_class, addresses)
 
 

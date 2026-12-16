@@ -1,3 +1,4 @@
+<%! from phenix_apps.apps.sceptre import modbus as modbus_xml %>\
 <?xml version="1.0" encoding="utf-8"?>
 <SCEPTRE>
     <field-device>
@@ -9,14 +10,20 @@ out_count = {}
 for config in server_configs:
     in_count[config.name] = 0
     out_count[config.name] = 0
-protocols = sorted({proto.protocol for x in server_configs for proto in x.protocols})
+# One client block per protocol family: a TCP and a serial server of the
+# same protocol share the block, its connections and its command interface.
+def family(protocol):
+    return protocol.removesuffix('-serial')
+families = sorted({family(proto.protocol) for x in server_configs for proto in x.protocols})
+# Each client block serves its own command interface, so no two share a port.
+command_ports = {'dnp3': 1330, 'modbus': 1331, 'bacnet': 1332, 'iec60870-5-104': 1333}
 %>\
-% for protocol in protocols:
-    % if protocol == 'dnp3' or protocol == 'dnp3-serial':
+% for protocol in families:
+    % if protocol == 'dnp3':
             <dnp3-client>
                 <address>1</address>
                 <scan-rate>5</scan-rate>
-    % elif protocol == 'modbus' or protocol == 'modbus-serial':
+    % elif protocol == 'modbus':
             <modbus-client>
     % elif protocol == 'bacnet':
             <bacnet-client>
@@ -28,7 +35,7 @@ protocols = sorted({proto.protocol for x in server_configs for proto in x.protoc
     % endif
     % for config in server_configs:
         % for proto in config.protocols:
-            % if proto.protocol != protocol:
+            % if family(proto.protocol) != protocol:
 <% continue %>
 	    % endif
             % if proto.protocol == 'dnp3':
@@ -37,15 +44,10 @@ protocols = sorted({proto.protocol for x in server_configs for proto in x.protoc
                     <address>10</address>
             % elif proto.protocol == 'dnp3-serial':
                 <dnp3-connection>
-                    <endpoint>${config.serial_dev}</endpoint>
+                    <endpoint>${client_serial[config.name, proto.protocol]}</endpoint>
                     <address>${config.ipaddr.split('.')[-1]}</address>
-            % elif proto.protocol == 'modbus':
-                <modbus-connection>
-		    <endpoint>tcp://${config.ipaddr}:502</endpoint>
-		    <unit-id>1</unit-id>
-            % elif proto.protocol == 'modbus-serial':
-                <modbus-connection>
-                    <endpoint>${config.serial_dev}</endpoint>
+            % elif proto.protocol == 'modbus' or proto.protocol == 'modbus-serial':
+${modbus_xml.connection_open(proto, config.ipaddr, client_serial.get((config.name, proto.protocol)), ' ' * 16, unit_id=1, child_indent='\t\t    ' if proto.protocol == 'modbus' else None)}
             % elif proto.protocol == 'bacnet':
                 <bacnet-connection>
                     <endpoint>udp://${config.ipaddr}:47808</endpoint>
@@ -80,7 +82,7 @@ else:
             % endfor
             % if proto.protocol == 'dnp3' or proto.protocol == 'dnp3-serial':
                 </dnp3-connection>
-            % elif proto.protocol == 'modbus':
+            % elif proto.protocol == 'modbus' or proto.protocol == 'modbus-serial':
                 </modbus-connection>
             % elif proto.protocol == 'bacnet':
                 </bacnet-connection>
@@ -91,17 +93,16 @@ else:
             % endif
         % endfor
     % endfor
-    % if protocol == 'dnp3' or protocol == 'dnp3-serial':
-                <command-interface>tcp://${command_endpoint}:1330</command-interface>
+    % if protocol in command_ports:
+                <command-interface>tcp://${command_endpoint}:${command_ports[protocol]}</command-interface>
+    % endif
+    % if protocol == 'dnp3':
             </dnp3-client>
-    % elif protocol == 'modbus' or protocol == 'modbus-serial':
-                <command-interface>tcp://${command_endpoint}:1331</command-interface>
-            </modbus-tcp-client>
+    % elif protocol == 'modbus':
+            </modbus-client>
     % elif protocol == 'bacnet':
-                <command-interface>tcp://${command_endpoint}:1332</command-interface>
             </bacnet-client>
     % elif protocol == 'iec60870-5-104':
-                <command-interface>tcp://${command_endpoint}:1330</command-interface>
             </iec60870-5-104-client>
     % else:
             </NOT IMPLEMENTED ERROR!>

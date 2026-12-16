@@ -130,6 +130,53 @@ Buildroot image that has no python3, `service` or bennu binaries; its own entry 
 seeds and supervises the field device from the injected `config.xml`. Without the key,
 fd-servers render exactly as before.
 
+## Serial settings
+
+An fd-server can serve Modbus on a serial port. Put its devices under
+`modbus-serial` and add one serial interface to the host in the topology.
+The app pairs serial interfaces with serial protocols in the order they appear.
+
+Add a `serial` block to set the line. Each key is optional. The app writes only
+the keys you set, so ferrofire uses its own default for the rest. The RTU or fep
+that polls the server uses the same settings. The device it opens is the one on
+its own serial interface, not the server's device.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `baud-rate` | `9600` | Positive integer |
+| `parity` | `none` | `none`, `even` or `odd` |
+| `stop-bits` | `1` | `1` or `2` |
+| `framing` | `mbap` | `mbap` or `rtu` |
+| `unit-id` | none | `1` to `247`. Required when `framing` is `rtu` |
+
+The key names match the ot-sim app. The XML keys are `baud`, `parity`,
+`stop-bits`, `framing` and `unit-id`. They go on the `<modbus-server>` and on
+each `<modbus-connection>`. Stock bennu ignores keys it does not know. Ferrofire
+reads all of them. The ferrofire docs describe the framing.
+
+```yaml
+metadata:
+  type: fd-server
+  provider: provider-pw
+  infrastructure: power-transmission
+  modbus-serial:
+  - type: shunt
+    name: shunt-3
+  serial:
+    modbus-serial:
+      baud-rate: 19200
+      parity: even
+      framing: rtu
+      unit-id: 3
+```
+
+A wrong value stops the stage and names the host and the key. Validation reports
+the same problem before the stage runs. `serial` accepts `modbus-serial` only.
+The `dnp3-serial` protocol has no line settings yet.
+
+The Modbus part of the config is built by `modbus.py`. The templates keep the
+register lists.
+
 ## The pre-start dependency chain
 
 `ConfigureStage` methods may run in any order. **`PreStart` methods may not** —

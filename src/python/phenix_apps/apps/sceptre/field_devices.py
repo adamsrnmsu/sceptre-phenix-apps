@@ -69,7 +69,7 @@ class FieldDevices(PreStartState):
                 fd_logic = fd_.metadata.get("logic", None)
                 fd_cycle_time = fd_.metadata.get("cycle_time", None)
                 subtype = fd_.metadata.get("subtype", "single")
-                parsed = SceptreMetadataParser(fd_.metadata)
+                parsed = SceptreMetadataParser(fd_.metadata, fd_.hostname)
 
                 simulator = provider.metadata.get("simulator", "")
                 if simulator in (
@@ -132,6 +132,7 @@ class FieldDevices(PreStartState):
                 server_endpoint=srv_endpoint,
                 device_subtype=subtype,
                 counter=fd_counter,
+                serial_settings=parsed.serial_by_protocol,
             )
 
             self.fd_server_configs[fd_.hostname] = fd_config
@@ -192,10 +193,27 @@ class FieldDevices(PreStartState):
                 if server in self.fd_server_configs
             ]
 
+            # The client's own serial devices, in order, one for each serial
+            # connection it opens. The server's device is on the other VM.
+            devices = iter(x.device for x in ifaces if x.type == "serial")
+            client_serial = {}
+            for config in server_configs:
+                for proto in config.protocols:
+                    if "serial" not in proto.protocol:
+                        continue
+                    if (device := next(devices, None)) is None:
+                        raise error.AppError(
+                            f"fd-client '{fd_.hostname}' has too few serial "
+                            f"interfaces for its {proto.protocol} connection "
+                            f"to '{config.name}'"
+                        )
+                    client_serial[config.name, proto.protocol] = device
+
             self.render(
                 "fd_client.mako",
                 fd_directory / "config.xml",
                 server_configs=server_configs,
+                client_serial=client_serial,
                 command_endpoint=fd_ip,
                 name=fd_.hostname,
             )
@@ -220,7 +238,7 @@ class FieldDevices(PreStartState):
 
             fd_directory = self.host_dir(fd_.hostname)
 
-            parsed = SceptreMetadataParser(fd_.metadata)
+            parsed = SceptreMetadataParser(fd_.metadata, fd_.hostname)
             provider = self.provider_map[parsed.provider_name]
             pub_endpoint = provider.metadata.get(
                 "publish_endpoint", DEFAULT_PUBLISH_ENDPOINT
@@ -286,6 +304,7 @@ class FieldDevices(PreStartState):
                 server_endpoint=srv_endpoint,
                 device_subtype=fd_.metadata.get("subtype", "single"),
                 counter=fep_counter,
+                serial_settings=parsed.serial_by_protocol,
             )
             self.fd_server_configs[fep_config.name] = fep_config
 
