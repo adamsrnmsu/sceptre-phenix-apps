@@ -160,6 +160,10 @@ def fuxa_project(
 ) -> str:
     """The FUXA project: one OPC UA device, a tag per node and a process view.
 
+    Each RTU also gets a tag for the gateway's comms node <rtu>.status (1 ok,
+    0 lost), which the view shows as a badge. Those tags come after the point
+    tags, so the point tag ids do not move.
+
     hmi_view names a view in lock_view.VIEWS; unset, the animated lock is used
     when the project has every tag it needs, else a plain table of every tag.
     AppError for an unknown name.
@@ -169,8 +173,10 @@ def fuxa_project(
         raise AppError(
             f"unknown hmi_view '{hmi_view}'; one of: {', '.join(lock_view.VIEWS)}"
         )
-    picked = lock_view.pick(hmi_view, [p.node for p in pts])
-    view = lock_view.VIEWS[picked]({p.node: f"t{i}" for i, p in enumerate(pts, 1)})
+    nodes = [p.node for p in pts]
+    nodes += [f"{rtu}.status" for rtu in dict.fromkeys(p.rtu for p in pts)]
+    picked = lock_view.pick(hmi_view, nodes)
+    view = lock_view.VIEWS[picked]({node: f"t{i}" for i, node in enumerate(nodes, 1)})
     text = _render(
         "fuxa_project.mako",
         opc_endpoint=opc_endpoint,
@@ -178,7 +184,7 @@ def fuxa_project(
         project_name=json.dumps(name),
         view_w=view["width"],
         view_h=view["height"],
-        points=pts,
+        nodes=nodes,
         ns=OPC_NAMESPACE,
         view_items=json.dumps(view["items"]),
         view_svg=json.dumps(view["svg"]),

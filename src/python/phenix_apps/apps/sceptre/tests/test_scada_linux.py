@@ -152,6 +152,76 @@ class TestFuxaProject:
         assert device["property"]["address"] == "opc.tcp://10.1.2.50:4840"
         assert device["tags"]["t1"]["address"] == "ns=2;s=rtu-1.lowerwater.height"
         assert device["tags"]["t1"]["name"] == "rtu-1.lowerwater.height"
+        # "number": FUXA cannot write before the first good read
+        assert {t["type"] for t in device["tags"].values()} == {"Double"}
+
+    def test_one_comms_tag_per_rtu_after_the_point_tags(self):
+        p, _ = project(POINTS)
+        tags = p["devices"]["d_opc"]["tags"]
+
+        assert [t["name"] for t in tags.values()] == [
+            *POINTS,
+            "rtu-1.status",
+            "rtu-2.status",
+        ]
+        assert tags["t11"]["address"] == "ns=2;s=rtu-1.status"
+
+    @pytest.mark.parametrize("hmi_view", ["waterway-lock", "plain"])
+    def test_comms_badge_follows_the_rtu_status(self, hmi_view):
+        p, _ = project(POINTS, hmi_view=hmi_view)
+        view = p["hmi"]["views"][0]
+        items, svg = view["items"], view["svgcontent"]
+
+        for name, sid in (("rtu-1", "t11"), ("rtu-2", "t12")):
+            badge = items[f"COMMS_{name}"]["property"]
+            assert badge["variableId"] == sid
+            assert [
+                (r["min"] <= 1 <= r["max"], r["color"]) for r in badge["ranges"]
+            ] == [
+                (False, lv.SHUT_C),
+                (True, lv.OPEN_C),
+            ]
+            for state, shown_at in (("OK", 1), ("LOST", 0)):
+                acts = items[f"COMMS{state}_{name}"]["property"]["actions"]
+                assert {a["variableId"] for a in acts} == {sid}
+                for value, kind in ((shown_at, "show"), (1 - shown_at, "hide")):
+                    hits = [
+                        a["type"]
+                        for a in acts
+                        if a["range"]["min"] <= value <= a["range"]["max"]
+                    ]
+                    assert hits == [kind], (name, state, value)
+            # LOST until the first value
+            assert (
+                f"id='COMMSOK_{name}' type='svg-ext-shapes' style='display:none'" in svg
+            )
+            assert f"id='COMMSLOST_{name}' type='svg-ext-shapes' style=''" in svg
+
+    def test_a_register_field_named_status_gets_no_badge(self):
+        p, _ = project(["rtu-1.pump.status"], hmi_view="plain")
+
+        assert set(p["hmi"]["views"][0]["items"]) == {
+            "VAL_rtu-1.pump.status",
+            "COMMS_rtu-1",
+            "COMMSOK_rtu-1",
+            "COMMSLOST_rtu-1",
+        }
+
+    def test_plain_badges_wrap_above_the_table(self):
+        names = [f"rtu-{i}.d.f" for i in range(1, 9)]
+        view = project(names, hmi_view="plain")[0]["hmi"]["views"][0]
+        svg = view["svgcontent"]
+
+        # 1280 wide holds 7 badges: the 8th starts a second row, the table moves down
+        assert "<rect x='40' y='40' width='160' height='26'" in svg
+        assert "<rect x='40' y='100' width='350'" in svg
+        assert view["profile"]["height"] == 784
+
+    def test_lock_view_table_moves_below_a_second_badge_row(self):
+        p, _ = project([*POINTS, "rtu-3.d.f"])
+
+        # 2 badges per row: the 3rd ends at y 88, the table box starts below it
+        assert "<rect x='900' y='108' width='350'" in p["hmi"]["views"][0]["svgcontent"]
 
     def test_view_items_reference_real_tags_and_svg_ids(self):
         p, _ = project(POINTS)
@@ -214,7 +284,9 @@ class TestFuxaProject:
         p, _ = project(POINTS, hmi_view="plain")
         view = p["hmi"]["views"][0]
 
-        assert set(view["items"]) == {f"VAL_{n}" for n in POINTS}
+        assert {k for k in view["items"] if not k.startswith("COMMS")} == {
+            f"VAL_{n}" for n in POINTS
+        }
         assert not any(k.startswith(("BOAT", "GATE")) for k in view["items"])
         assert "Waterway" not in view["svgcontent"]
         assert p["name"] == "sceptre"
@@ -223,7 +295,8 @@ class TestFuxaProject:
         names = [f"rtu-1.d{i}.f" for i in range(100)]
         p, _ = project(names, hmi_view=None)
 
-        assert len(p["hmi"]["views"][0]["items"]) == 100
+        items = p["hmi"]["views"][0]["items"]
+        assert len([k for k in items if k.startswith("VAL_")]) == 100
         assert p["hmi"]["views"][0]["profile"]["width"] > 1280
 
     def test_unknown_view_is_an_error(self):
