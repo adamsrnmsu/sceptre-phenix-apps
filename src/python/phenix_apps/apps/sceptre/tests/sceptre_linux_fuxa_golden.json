@@ -1384,7 +1384,7 @@
       "sceptre/opc/opc_gateway.json": "87838c26870d65167fbb07881b2042eb19b558c26711ae57e5c8cf92276a00f1",
       "sceptre/rtu-1/config.xml": "99d42cbd56b970dcf3339abff48c7f23d3891b23d67a0d07ed047f95fc4f1a34",
       "sceptre/rtu-2/config.xml": "819710849637fb80b08a80efc01dabfd71233a2ccbe72168fb15f11c4ebda4e4",
-      "sceptre/scada-server/fuxa_project.json": "4db00624a09c8245a093d15219df24771996a99d635be8b90d39b5c2bc30bb57",
+      "sceptre/scada-server/fuxa_project.json": "f78ad1166c1792493400d3bca9e59a1dc87734d95bc069eee7e8c7b7ece73a05",
       "sceptre/scada-server/hmi_url": "3b079c403277528094a8d85b409fad19cf9e1be60d53249ef74c08855495565c",
       "sceptre/waterway-provider/config.ini": "f588211cdbe703338df209f47f7dfbbc84cf8ca7dfa05dd01f0ea27b3040172b",
       "startup/rtu-1-start.sh": "e854b8e3efbdc7aaa8ef5da492bfe642e6f617e3b30e6976e6b47d10d1d5ca07",

@@ -114,6 +114,7 @@ class TestScadaServer:
         assert [t["name"] for t in project["devices"]["d_opc"]["tags"].values()] == [
             "rtu-1.lock.height",
             "rtu-1.lowergate.open",
+            "rtu-1.status",
         ]
         assert (directory / "hmi_url").read_text() == "http://10.1.2.71:1881/\n"
         sceptre_app.render.assert_not_called()

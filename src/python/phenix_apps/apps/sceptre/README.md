@@ -225,6 +225,14 @@ both an input and a holding register (a gate's `open`) is one node: it reads
 from the input register and writes to the holding register. The gateway, FUXA
 and telegraf are all built from the same `OpcConfig` the Windows stack uses.
 
+FUXA tags have the type `Double`. With `number`, FUXA 1.3.1 sends a write with
+no value until the first good read. FUXA also has one `<rtu>.status` tag for
+each RTU (1 ok, 0 lost), and both process views show it as a badge, `COMMS OK`
+or `COMMS LOST`. FUXA ignores OPC UA status codes, so without the badge a lost
+RTU shows old values with no flag. The gateway must serve the `<rtu>.status`
+node, as `ferrofire opc` does. With a gateway that does not, the badge stays at
+`COMMS LOST`.
+
 Historian metadata `influx_org`, `influx_bucket`, `influx_token` and
 `influx_password` (defaults `sceptre`, `sceptre`, `sceptre-historian-token`,
 `sceptre-admin-pass`: lab defaults, not secrets) go into `telegraf.conf` and

@@ -105,6 +105,59 @@ class View:
             f"<{tag} id='{iid}' type='svg-ext-shapes' style='{style}' {attrs}>{markup}</{tag}>"
         )
 
+    def rtu_status(self):
+        """The <rtu>.status tags, sorted. A register node has two dots, not one."""
+        return sorted(n for n in self.t if n.count(".") == 1 and n.endswith(".status"))
+
+    def comms(self, x, y, per_row=8):
+        """One badge per RTU status tag (1 ok, 0 lost), in rows from (x, y). FUXA ignores OPC status codes, so without
+        it a lost RTU shows frozen values with no flag. Before the first value it shows LOST."""
+        for i, var in enumerate(self.rtu_status()):
+            row, col = divmod(i, per_row)
+            bx, by, rtu = x + 170 * col, y + 32 * row, var.removesuffix(".status")
+            rng = [
+                {
+                    "type": "range",
+                    "min": -BIG,
+                    "max": 0.4999,
+                    "color": SHUT_C,
+                    "stroke": "#222",
+                },
+                {
+                    "type": "range",
+                    "min": 0.5,
+                    "max": BIG,
+                    "color": OPEN_C,
+                    "stroke": "#222",
+                },
+            ]
+            self.shape(
+                f"COMMS_{rtu}",
+                f"<rect x='{bx}' y='{by}' width='160' height='26' rx='5'/>",
+                var=var,
+                ranges=rng,
+                attrs=f"fill='{SHUT_C}' stroke='#222'",
+            )
+            up, down = (0.5, BIG), (-BIG, 0.4999)
+            for state, show, hide, style in (
+                ("OK", up, down, "display:none"),
+                ("LOST", down, up, ""),
+            ):
+                self.shape(
+                    f"COMMS{state}_{rtu}",
+                    self.text(
+                        bx + 80,
+                        by + 18,
+                        f"{rtu} COMMS {state}",
+                        13,
+                        "#fff",
+                        "middle",
+                        "bold",
+                    ),
+                    [self.act(var, "show", *show), self.act(var, "hide", *hide)],
+                    style=style,
+                )
+
     def static(self, markup):
         self.svg.append(markup)
 
@@ -461,7 +514,8 @@ def build(tag_ids):
         v.valve("lower", "rtu-1.lowervalve.open", 250, 400, "LOWER VALVE", 325)
     if v.has("rtu-2.uppervalve.open"):
         v.valve("upper", "rtu-2.uppervalve.open", 500, 650, "UPPER VALVE", 575)
-    ty = 100
+    v.comms(900, 30, per_row=2)
+    ty = 100 + 32 * max(0, (len(v.rtu_status()) - 1) // 2)  # below the badge rows
     v.table(TABLE, 900, ty, "Telemetry")
     # legend (bottom strip, on the dark ground)
     ly = YB + 152
@@ -497,27 +551,32 @@ ROWS, COL_W = 28, 400
 
 
 def plain(tag_ids):
-    """The default view: every tag's live value in a table, in columns of ROWS rows."""
+    """The default view: every point's live value in a table, in columns of ROWS rows, under the comms badges."""
 
     v = View(tag_ids)
-    names = list(tag_ids)
+    status = set(v.rtu_status())  # shown as badges above the table
+    names = [n for n in tag_ids if n not in status]
     cols = max(1, -(-len(names) // ROWS))
     width = max(1280, 40 + cols * COL_W)
-    v.static(f"<rect x='0' y='0' width='{width}' height='720' fill='#f4f6f8'/>")
+    per_row = (width - 40) // 170
+    top = 32 * -(-len(status) // per_row)  # height of the badge rows
+    height = 720 + top
+    v.static(f"<rect x='0' y='0' width='{width}' height='{height}' fill='#f4f6f8'/>")
+    v.comms(40, 8, per_row)
     for c in range(cols):
         v.table(
             names[c * ROWS : (c + 1) * ROWS],
             40 + c * COL_W,
-            60,
+            60 + top,
             "Tags" if c == 0 else "",
         )
     return {
         "items": v.items,
-        "svg": f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='720'>"
+        "svg": f"<svg xmlns='http://www.w3.org/2000/svg' width='{width}' height='{height}'>"
         + "".join(v.svg)
         + "</svg>",
         "width": width,
-        "height": 720,
+        "height": height,
     }
 
 
